@@ -22,17 +22,17 @@ Paste this directly into your coding agent:
 
 Visit the [LearnGPT Agent Skills Hub](https://learn.leesiyuan.com/skills) to build a tailored preset (deck, downloaded-only filter, due-for-revision filter, paper area, coaching mode), mint or revoke read-only `lg_sk_...` tokens, download a custom `SKILL.md`, or import the [OpenAPI 3.1 schema](https://learn.leesiyuan.com/api/llm/openapi.json).
 
-## Access & RFC 8628 OAuth 2.0 Device Flow
+## Mandatory Authentication & RFC 8628 OAuth 2.0 Device Flow
 
-LearnGPT separates public research papers from your private/downloaded flashcard library with scoped, read-only tokens:
+Every LearnGPT Study API endpoint (`/api/llm/meta`, `/api/llm/flashcards`, `/api/llm/papers`, `/api/llm/quiz`) requires an authenticated LearnGPT user with a scoped, read-only Bearer token (`lg_sk_...`, scope `llm:study:read`):
 
-| Tier | Flashcards access | Research papers access | Max items / call | Daily budget | Rate limit |
+| Access | Flashcards | Research papers | Max items / call | Daily budget | Rate limit |
 |---|---|---|---:|---:|---:|
-| **Anonymous** (no login) | Public community decks (`scope=public`) | Full curated arXiv feed | 3–5 | 30 / day (per IP) | 12/min · 60/hr |
-| **Authenticated** (`lg_sk_...` token) | Your personal & downloaded decks (`origin=all\|downloaded\|created`, `due_only=true`) + public decks | Full curated feed + papers you added (`mine=true`) | 10–20 | 300 / day (per user) | 40/min · 300/hr |
+| **Authenticated LearnGPT User** (`lg_sk_...`) | Your personal & downloaded decks (`origin=all\|downloaded\|created`, `due_only=true`) + community decks | Full curated arXiv feed + papers you added (`mine=true`) | 10–20 | 300 / day (per user) | 40/min · 300/hr |
 
-- **Zero-copy CLI login:** The skill supports **RFC 8628 OAuth 2.0 Device Flow** (`POST /api/oauth/device/code` → approve in your browser at [`/oauth/device`](https://learn.leesiyuan.com/oauth/device) → receive a scoped read-only `lg_sk_...` Bearer token).
+- **Zero-copy CLI login:** The skill uses **RFC 8628 OAuth 2.0 Device Flow** (`POST /api/oauth/device/code` → sign into LearnGPT and approve in your browser at [`/oauth/device`](https://learn.leesiyuan.com/oauth/device) → receive a scoped read-only `lg_sk_...` Bearer token).
 - **Manual token management:** Mint or revoke tokens anytime at [`/skills#tokens`](https://learn.leesiyuan.com/skills#tokens) and export `LEARNGPT_TOKEN`.
+- **CLI sign-out / immediate revocation:** Call `POST /api/oauth/revoke` with `Authorization: Bearer $LEARNGPT_TOKEN` to immediately invalidate the token across all servers.
 
 ## What the Skill Does
 

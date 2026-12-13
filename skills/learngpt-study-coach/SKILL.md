@@ -23,21 +23,19 @@ If the user has not already specified their focus, ask concisely for:
 
 If the user already told you what they want (for example, *"Quiz me on my downloaded flashcards"* or *"Test me on the latest serving research papers"*), skip straight to Step 2.
 
-## Step 2: Authentication & RFC 8628 OAuth 2.0 Device Flow
+## Step 2: Mandatory User Login (RFC 8628 OAuth 2.0 Device Flow)
 
-- **Public research papers & community decks (`scope=public`):** work immediately without login (up to `3`–`5` items/call, `30` items/day per IP).
-- **Personal & downloaded flashcards (`scope=library`, `origin=downloaded`, `due_only=true`) and user-added papers (`mine=true`):** require a scoped read-only Bearer token (`lg_sk_...`, scope `llm:study:read`, up to `20` flashcards/call & `300` items/day).
+**All LearnGPT Study API routes (`/api/llm/meta`, `/api/llm/flashcards`, `/api/llm/papers`, `/api/llm/quiz`) require an authenticated LearnGPT user.** Unauthenticated requests return HTTP `401 auth_required`.
 
-Always send the client header on requests:
+Always send these headers on every `GET /api/llm/*` request:
 ```
+Authorization: Bearer $LEARNGPT_TOKEN
 X-LearnGPT-Client: learngpt-study-coach/1.0
 ```
 
-If an environment variable `LEARNGPT_TOKEN` (starting with `lg_sk_`) is already set, pass it as `Authorization: Bearer $LEARNGPT_TOKEN`.
+### Interactive CLI Sign-In (When `LEARNGPT_TOKEN` Is Unset or HTTP `401` Occurs)
 
-### Authenticating via OAuth 2.0 Device Flow (When Needed)
-
-Run this flow whenever the user wants to query their personal/downloaded flashcards and `LEARNGPT_TOKEN` is unset, or if the API returns HTTP `401` (`auth_required` / `invalid_token`):
+Run this flow before calling `/api/llm/*` if `LEARNGPT_TOKEN` is not set, or if the API returns HTTP `401` (`auth_required` / `invalid_token`):
 
 1. **Start a device authorization session:**
    ```bash
@@ -46,14 +44,23 @@ Run this flow whenever the user wants to query their personal/downloaded flashca
      -H "X-LearnGPT-Client: learngpt-study-coach/1.0" \
      -d '{"client_name":"learngpt-study-coach"}'
    ```
-2. **Ask the user to approve in their browser:** Display the returned `verification_uri_complete` and `user_code` (`XXXX-XXXX`). The user signs into LearnGPT and clicks **Approve Read-Only Access**.
+2. **Ask the user to sign in & approve in their browser:** Display the returned `verification_uri_complete` and `user_code` (`XXXX-XXXX`). The user logs into LearnGPT (Email/Password, Google, or GitHub) and clicks **Approve Read-Only Access**.
 3. **Poll for the scoped read-only token** (wait at least `interval` seconds — typically 5s — between polls; stop immediately on `access_denied` or `expired_token`):
    ```bash
    curl -sX POST "https://learn.leesiyuan.com/api/oauth/device/token" \
      -H "Content-Type: application/json" \
      -d '{"device_code":"<device_code>"}'
    ```
-4. Once `access_token` (`lg_sk_...`, scope `llm:study:read`) is returned, include `Authorization: Bearer <access_token>` on subsequent `GET /api/llm/*` calls. Remind the user they can save it in their shell env (`LEARNGPT_TOKEN`) or revoke it anytime at `https://learn.leesiyuan.com/skills#tokens` — **never** write tokens into any git repository.
+4. Once `access_token` (`lg_sk_...`, scope `llm:study:read`) is returned, include `Authorization: Bearer <access_token>` on all subsequent `GET /api/llm/*` calls. Remind the user they can save it in their shell env (`LEARNGPT_TOKEN`), revoke it from the CLI via `POST https://learn.leesiyuan.com/api/oauth/revoke`, or manage tokens anytime at `https://learn.leesiyuan.com/skills#tokens` — **never** write tokens into any git repository.
+
+### Signing Out (Optional CLI Revocation)
+
+If the user asks to sign out or disconnect their CLI token:
+```bash
+curl -sX POST "https://learn.leesiyuan.com/api/oauth/revoke" \
+  -H "Authorization: Bearer $LEARNGPT_TOKEN"
+```
+Revocation takes effect immediately across all servers.
 
 ## Step 3: Safe & Secure Read-Only Study Endpoints
 
@@ -69,16 +76,16 @@ ONLY call the **read-only HTTP `GET`** endpoints under `https://learn.leesiyuan.
    GET https://learn.leesiyuan.com/api/llm/flashcards?origin=downloaded&due_only=true&topic=<topic>&q=<keyword>&count=5
    ```
    Supported query parameters:
-   - `scope` — `library` (default, requires auth) or `public` (community public decks, works anonymously)
+   - `scope` — `library` (default, your personal & downloaded decks) or `public` (community public decks)
    - `origin` — `all` (default), `downloaded` (decks copied from Explore), or `created` (user's own decks)
    - `deck_id` — 24-hex deck ID from `/api/llm/meta`
    - `topic` — deck subtopic filter
    - `q` — keyword search across deck title, topic, card question, and card answer (max 100 chars)
    - `due_only` — `true` to restrict to decks not revised in 5+ days
    - `include_answers` — `true` (default, so you can grade accurately) or `false`
-   - `count` — `1`–`20` authenticated (`1`–`5` anonymous public)
+   - `count` — `1`–`20` cards per call
    - `seed` — integer `0..999999` for varied sampling across sessions
-   - `exclude_ids` — comma-separated `<deckId>:<cardIndex>` IDs already asked (max 150 auth / 30 anon)
+   - `exclude_ids` — comma-separated `<deckId>:<cardIndex>` IDs already asked (max 150)
 3. **Query curated ML research papers (and user-added arXiv papers):**
    ```
    GET https://learn.leesiyuan.com/api/llm/papers?topic=serving&q=<keyword>&count=3
@@ -89,7 +96,7 @@ ONLY call the **read-only HTTP `GET`** endpoints under `https://learn.leesiyuan.
    - `arxiv_id` — exact arXiv ID (`YYMM.NNNNN`)
    - `mine` — `true` to restrict to papers added by the authenticated user
    - `sort` — `newest` (default) or `oldest`
-   - `count` — `1`–`10` authenticated (`1`–`3` anonymous)
+   - `count` — `1`–`10` papers per call
    - `seed` — integer `0..999999`
    - `exclude_ids` — comma-separated `arxiv_id` values already quizzed
 4. **Fetch a unified batch of flashcards, research papers, or mixed study items:**

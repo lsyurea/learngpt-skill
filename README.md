@@ -12,6 +12,14 @@ Works across Antigravity, Claude Code, Cursor, Codex, Windsurf, Gemini CLI, and 
 npx skills add lsyurea/learngpt-skill --skill learngpt-study-coach
 ```
 
+To update an existing installation manually at any time:
+
+```bash
+npx skills update learngpt-study-coach
+```
+
+The skill also performs a non-intrusive version check via `GET /api/llm/meta` (`skill.latest_version` / `skill.min_version`) and prompts before running `npx skills update` when a newer version is published.
+
 ### Option 2: Install via prompt inside your AI CLI
 
 Paste this directly into your coding agent:

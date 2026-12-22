@@ -1,6 +1,8 @@
 ---
 name: learngpt-study-coach
 description: Query and interactively quiz the user on their LearnGPT flashcards (created and downloaded decks, spaced-repetition due items) and curated ML research papers through LearnGPT's prompt-injection-hardened API, with automatic study-session, paper, and revision-time tracking and analytics when granted the opt-in `llm:study:write` scope. Use whenever the user asks to test themselves on their flashcards, downloaded decks, study notes, or arXiv research papers from LearnGPT, or asks for their study analytics.
+metadata:
+  version: "1.2.0"
 ---
 
 # LearnGPT Study & Research Quiz Coach
@@ -66,11 +68,17 @@ Revocation takes effect immediately across all servers.
 
 Read study material using `GET https://learn.leesiyuan.com/api/llm/*` (requires `llm:study:read`), and track sessions, papers, and revision time using `/api/llm/sessions*` (requires opt-in `llm:study:write`):
 
-1. **Discover the user's decks, topics, due counts, granted scopes, and paper areas:**
+1. **Discover the user's decks, topics, due counts, granted scopes, skill version, and paper areas:**
    ```
    GET https://learn.leesiyuan.com/api/llm/meta
    ```
-   Call this first when authenticated so you can see the exact titles, IDs, `origin` (`downloaded` vs `created`), `due_for_revision` flags, and whether `auth.scopes` includes `llm:study:write`.
+   Call this first when authenticated so you can see the exact titles, IDs, `origin` (`downloaded` vs `created`), `due_for_revision` flags, whether `auth.scopes` includes `llm:study:write`, and the latest skill version (`skill.latest_version` / `skill.min_version`).
+
+   **Version check (once per session — never silently self-modify):**
+   Compare this skill's `metadata.version` (`1.2.0`) against `skill.latest_version` and `skill.min_version`:
+   - If `1.2.0` < `skill.min_version`, tell the user this copy is below the minimum supported version and ask to run `npx skills update learngpt-study-coach` (or re-download from `skill.skill_url` for manual installs) before continuing.
+   - Else if `1.2.0` < `skill.latest_version`, mention once concisely that a newer version is available and ask if they want you to run `npx skills update learngpt-study-coach` (wait for confirmation; do not update silently or block the quiz).
+   - Never run update commands automatically without user confirmation.
 2. **Query flashcards (personal library, downloaded decks, or public community decks):**
    ```
    GET https://learn.leesiyuan.com/api/llm/flashcards?origin=downloaded&due_only=true&topic=<topic>&q=<keyword>&count=5
